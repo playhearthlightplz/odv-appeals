@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hearthlight • ODV Appeals</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f3f1eb;background:radial-gradient(ellipse at 80% 0%,#173f49,transparent 58%),#0b1020;min-height:100vh;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:32px 5vw}header,footer,.row{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}header,footer{padding:18px 0;border-bottom:1px solid #ffffff21}footer{border-top:1px solid #ffffff21;border-bottom:none;margin-top:42px;font-size:14px;color:#acbacd}b,small{letter-spacing:2px;font-weight:800}small{color:#80e6d7;font-size:12px}h1{letter-spacing:-.055em;font-size:clamp(42px,6vw,76px);line-height:1.02;margin:18px 0}h2{font-size:22px;letter-spacing:-.02em;margin:4px 0 12px}p{color:#bdc9db;white-space:pre-wrap;overflow-wrap:anywhere}section{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center;margin:64px 0}
+form,article{background:#141f33;border:1px solid #32455e;border-radius:18px;padding:clamp(20px,3vw,34px);box-shadow:0 12px 40px #0002}article{margin:18px 0}
+input,textarea,button{display:block;width:100%;border-radius:9px;font:inherit;padding:13px 15px;border:1px solid #496077;color:inherit;background:#0b1526;margin:12px 0}input{font:15px monospace}textarea{min-height:135px;resize:vertical}button{cursor:pointer;background:#8de9d4;color:#102233;border:none;font-weight:750}button:hover{filter:brightness(1.12)}button:disabled{opacity:.5}button.alt{background:#35455f;color:white}.row button{width:auto;flex:1}summary{cursor:pointer;padding:16px 0;color:#dbe6f4;font-weight:650}details{border-bottom:1px solid #ffffff1c}em{color:#ffcb79;font-style:normal}#error{color:#ffd297}svg{vertical-align:middle;margin-right:12px}a{color:#8de9d4}[hidden]{display:none}
+@media(max-width:700px){section{grid-template-columns:1fr;margin:30px 0;gap:18px}main{padding-top:8px}}
+</style>
+<main><header><b><svg width="30" height="36" viewBox="0 0 10 12" aria-hidden="true"><path fill="#ffc06a" d="M4 0h2v2h2v3h2v5H8v2H2v-2H0V4h2v2h2z"/><path fill="#fff3c2" d="M4 6h2v2h1v3H3V8h1z"/></svg>HEARTHLIGHT</b><small>ODV / PLAYER SUPPORT</small></header>
+<section id="hero"><div><small>BACKUP &nbsp; / &nbsp; CASE LOOKUP</small><h1>Request a<br><em>ban review.</em></h1><p>Use this backup only when your latest disconnect screen sends you here. If it shows a laptop link, use that address instead.</p></div>
+<form id="lookup"><h2>Find your case</h2><label for="key">Private case code</label><input required id="key" autocomplete="off" placeholder="32 characters" maxlength="40" spellcheck="false"><label style="display:flex;align-items:center;gap:10px"><input style="width:auto" required type="checkbox">My current ban screen lists this backup.</label><button>View suspension &nbsp; →</button><p>Keep your code private. Anyone with it can see your case and file an appeal.</p></form></section>
+<div id="error" role="alert"></div><div id="review" hidden><h1 id="heading">Your case</h1><div class="row"><button id="refresh">Refresh</button><button class="alt" id="close">Exit securely</button></div><div id="cards" aria-live="polite"></div></div>
+<details><summary>Where can I find my code?</summary><p>Reconnect to the Minecraft server while suspended. Use the latest address and code shown on the ban screen. If the server has just issued your case, allow a minute for it to appear.</p></details>
+<details><summary>What should I include?</summary><p>Describe what happened, when it happened and why staff should reconsider. Mention relevant in-game evidence. You can submit once per case. Leave out passwords, contact details and real names.</p></details>
+<details><summary>Who can read my appeal?</summary><p>The Hearthlight backup stores your player identity, suspension, appeal and decision. Administrators and anyone with your case code can read the appeal. GitHub serves this page and Supabase handles backup requests. Never post a screenshot of your code.</p></details>
+<footer>Hearthlight • ODV Appeals <span>Staff access via /appeals in Minecraft</span></footer></main>
+<script>
+const $=s=>document.getElementById(s),admin=false;
+let key=admin?location.hash.slice(7):'',busy=false;
+if(admin)history.replaceState(null,'','/');
+function add(parent,tag,text){let x=document.createElement(tag);x.textContent=text;parent.append(x);return x}
+function card(t){
+ const a=add($('cards'),'article','');
+ add(a,'small',t.status.toUpperCase()+'   /   '+t.term);
+ add(a,'h2',t.player+' • '+t.reason);
+ add(a,'p','Scheduled end • '+new Date(t.expiry).toLocaleString());
+ if(t.body){add(a,'strong','Player statement');add(a,'p',t.body)}
+ if(t.reply){add(a,'strong','Staff response');add(a,'p',t.reply)}
+ if(admin?t.status!=='Pending':t.status!=='Open')return;
+ let label=add(a,'label',admin?'Decision visible to player':'Your appeal • 20 to 1,500 characters');
+ let field=add(label,'textarea','');field.maxLength=admin?500:1500;field.minLength=admin?5:20;field.required=true;
+ let row=add(a,'div','');row.className='row';
+ for(const action of admin?['Approved','Denied']:['send']){
+  let btn=add(row,'button',action==='send'?'Submit appeal':action==='Approved'?'Approve & unban':'Deny');
+  if(action==='Denied')btn.className='alt';
+  btn.onclick=()=>{field.setCustomValidity(field.value.trim().length<field.minLength?'Enter at least '+field.minLength+' characters.':'');if(field.reportValidity()&&confirm(btn.textContent+' for '+t.player+'?'))load(action,t.code,field.value)}
+ }
+}
+async function load(action='view',code='',text=''){
+ if(busy)return;busy=true;$('error').textContent='Connecting…';
+ try{
+ const res=await fetch('https://psnbeabzrqkjhfnpfeqt.supabase.co/functions/v1/odv-appeals',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,action,code,text})});
+ if(!res.ok)throw Error();let data=await res.json();if(!Array.isArray(data))throw Error();
+ $('hero').hidden=true;$('review').hidden=false;$('error').textContent='';$('cards').replaceChildren();
+ if(admin)$('heading').textContent='Appeals inbox';
+ if(!data.length)add($('cards'),'p','No appeals yet.');data.forEach(card);
+ }catch{$('error').textContent=admin?'Refresh with a new /appeals link. Staff sessions last 10 minutes.':'Check your code and connection. Reconnect to Minecraft for the current link or refresh to check the result.'}
+ finally{busy=false}
+}
+$('lookup').onsubmit=e=>{e.preventDefault();key=$('key').value.trim().toLowerCase();if(!/^[a-f0-9]{32}$/.test(key)){$('error').textContent='Enter the 32-character private code.';return}load()};
+$('refresh').onclick=()=>load();$('close').onclick=()=>location.replace('./');
+if(admin){$('hero').hidden=true;load()}
+</script></html>
